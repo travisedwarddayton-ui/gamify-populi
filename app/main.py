@@ -42,6 +42,7 @@ from app.api.mastery import router as mastery_router
 from app.api.paper import router as paper_router
 from app.api.initiative import router as initiative_router
 from app.api.library import router as library_router
+from app.api.lms_connect import router as lms_connect_router
 from app.api.quizlets import router as quizlets_router
 from app.neo4j_driver import get_student_graph
 from app.config import settings
@@ -320,6 +321,7 @@ app.include_router(paper_router, prefix="/api", tags=["paper"])
 app.include_router(mastery_router, prefix="/api", tags=["mastery"])
 app.include_router(initiative_router, prefix="/api", tags=["initiative"])
 app.include_router(library_router, prefix="/api", tags=["library"])
+app.include_router(lms_connect_router, prefix="/api", tags=["lms-connect"])
 app.include_router(quizlets_router, prefix="/api", tags=["quizlets"])
 # public acquisition surfaces — /for/<school>, sitemap, robots, referrals
 app.include_router(landing_router, tags=["landing"])

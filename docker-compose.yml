@@ -1,9 +1,11 @@
+name: gamify-populi
+
 services:
   leadboard:
     build: .
     command: uvicorn scripts.leadboard:app --host 0.0.0.0 --port 8030
     ports:
-      - 8030:8030   # LAN/Tailscale only — NOT routed by the public tunnel
+      - 8161:8030   # LAN/Tailscale only — NOT routed by the public tunnel
     environment:
       MONGO_URL: mongodb://mongodb:27017
     depends_on:
@@ -24,7 +26,7 @@ services:
       - ./ops/hhem_service.py:/srv/hhem_service.py:ro
       - /mnt/projects/cache/nyu-web-hf:/root/.cache/huggingface
     ports:
-    - 8012:8012
+    - 8162:8012
     environment:
       PYTORCH_CUDA_ALLOC_CONF: expandable_segments:True
     deploy:
@@ -37,7 +39,7 @@ services:
   web:
     build: .
     ports:
-    - 8080:8000  # host:container — vllm holds 8000 on this box
+    - 8160:8000  # host:container — vllm holds 8000 on this box
     env_file: .env
     depends_on:
       redis:
@@ -57,12 +59,12 @@ services:
       FALKOR_HOST: falkordb
       FALKOR_PORT: '6379'
       FALKOR_PASSWORD: ''
-      FALKOR_DB_PREFIX: student_
+      FALKOR_DB_PREFIX: gp_student_
       # Redis service (portal-login rate limiter). The default localhost points
       # at the container itself — must target the compose service name.
       REDIS_URL: redis://redis:6379/0
       MONGO_URI: mongodb://mongodb:27017
-      MONGO_DB: dio
+      MONGO_DB: gamify_populi
       MONGO_STUDENTS_COLLECTION: students
       # ─── Public demo (app/demo.py) ─────────────────────────────────────
       # No sign-in step: every visitor is bound to the student below, whose
@@ -106,9 +108,9 @@ services:
       FALKOR_HOST: falkordb
       FALKOR_PORT: '6379'
       FALKOR_PASSWORD: ''
-      FALKOR_DB_PREFIX: student_
+      FALKOR_DB_PREFIX: gp_student_
       MONGO_URI: mongodb://mongodb:27017
-      MONGO_DB: dio
+      MONGO_DB: gamify_populi
       MONGO_STUDENTS_COLLECTION: students
       # 172.18.0.1 is the pac-student-platform_default bridge gateway → host.
       # The default bridge gateway (172.17.0.1) belongs to a different network
@@ -122,7 +124,7 @@ services:
       context: ./agents
       dockerfile: Dockerfile
     ports:
-    - 3100:3100
+    - 3160:3100
     environment:
       ANTHROPIC_BASE_URL: ${ANTHROPIC_BASE_URL:-http://web:8000/anthropic-shim}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-local-llm}
@@ -135,9 +137,9 @@ services:
       FALKOR_HOST: falkordb
       FALKOR_PORT: '6379'
       FALKOR_PASSWORD: ''
-      FALKOR_DB_PREFIX: student_
+      FALKOR_DB_PREFIX: gp_student_
       MONGO_URI: mongodb://mongodb:27017
-      MONGO_DB: dio
+      MONGO_DB: gamify_populi
       MONGO_STUDENTS_COLLECTION: students
     depends_on:
       openclaw:
@@ -209,7 +211,7 @@ services:
   redis:
     image: redis:7-alpine
     ports:
-    - 6379:6379
+    - 6360:6379
     restart: unless-stopped
   falkordb:
     image: falkordb/falkordb:latest
