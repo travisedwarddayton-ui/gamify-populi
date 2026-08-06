@@ -19,7 +19,6 @@ services:
   # running container; `docker restart hhem-gate` afterwards.
   hhem-gate:
     image: apostles-web:latest   # web's image: torch cu130 + transformers 4.x (5.x breaks HHEM remote code)
-    container_name: hhem-gate
     command: python3 /srv/hhem_service.py
     restart: unless-stopped
     volumes:
@@ -152,7 +151,6 @@ services:
     restart: unless-stopped
   openclaw:
     image: openclaw:local
-    container_name: pac-openclaw
     user: node
     working_dir: /app
     entrypoint:
@@ -189,7 +187,6 @@ services:
     restart: unless-stopped
   chromium:
     image: chromedp/headless-shell:latest
-    container_name: pac-chromium
     command:
     - --no-sandbox
     - --disable-gpu

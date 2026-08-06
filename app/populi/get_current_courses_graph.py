@@ -104,7 +104,10 @@ def _cdp_endpoint() -> str:
     url = os.environ.get("POPULI_CDP_URL")
     if url:
         return url
-    for host in ("pac-chromium", "chromium", "openclaw"):
+    # THIS fork resolves only its own compose service. The upstream list
+    # included pac-chromium, which on this box is the Apostles tenant's live
+    # browser; reaching it from here would put two tenants on one Chrome.
+    for host in ("chromium",):
         try:
             ip = socket.gethostbyname(host)
             return f"http://{ip}:9222"
