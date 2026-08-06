@@ -120,6 +120,7 @@ def _public(job: dict[str, Any]) -> dict[str, Any]:
         "mfa_required": job.get("mfa_required", False),
         "courses": job.get("courses", []),
         "course_count": len(job.get("courses", [])),
+        "courses_persisted": job.get("written", 0),
         "error": job.get("error"),
         "queued_ahead": job.get("queued_ahead", 0),
         "started_at": job["started_at"],
@@ -135,11 +136,15 @@ async def _run_connect(job_id: str, portal_url: str, student_email: str,
         async with _semaphore:
             job["state"] = "running"
             job["queued_ahead"] = 0
-            from app.populi.get_current_courses_graph import run_populi_current_courses
+            # ingest_current_courses runs the SAME graph and then persists
+            # what it returns. run_populi_current_courses only returns; calling
+            # it directly meant a successful connect left nothing in the graph,
+            # so /courses answered empty and every downstream screen had no
+            # data to render.
+            from app.populi.ingest import ingest_current_courses
 
-            result = await run_populi_current_courses(
-                student_email=student_email,
-                portal_url=portal_url,
+            result = await ingest_current_courses(
+                email=student_email,
                 username=username,
                 password=password,
             )
@@ -147,6 +152,7 @@ async def _run_connect(job_id: str, portal_url: str, student_email: str,
         status = result.get("status")
         job["mfa_required"] = bool(result.get("mfa_required"))
         job["courses"] = result.get("courses") or []
+        job["written"] = int(result.get("written") or 0)
 
         if status == "ok":
             job["state"] = "connected"
@@ -156,6 +162,9 @@ async def _run_connect(job_id: str, portal_url: str, student_email: str,
         elif job["mfa_required"]:
             job["state"] = "mfa_required"
             job["error"] = "Populi asked for a security device code."
+        elif status == "no_credentials":
+            job["state"] = "failed"
+            job["error"] = "Populi rejected the credentials."
         elif status == "empty":
             # Logged in fine, but the term has no current courses. That is a
             # real answer, not a failure, and the client should say so.
