@@ -28,6 +28,15 @@ CONCURRENCY = 5                    # Process N students at a time
 GDS_INTERVAL_HOURS = 6
 POPULI_RESYNC_HOURS = float(os.environ.get("POPULI_RESYNC_HOURS", "6"))
 
+# Clock-driven Populi re-login: OFF by default, opt-in only (Travis, 2026-08-17).
+# Every cycle opened a fresh cookie jar (sync_all_graph clears cookies before the
+# login node), so Populi treated each re-sync as a new-device sign-in and mailed
+# the account holder a login notice roughly four times a day. Drift now heals at
+# the student's next portal login, which is a login they actually made.
+# Re-arm deliberately with POPULI_AUTO_RESYNC=1, and only alongside a persisted
+# PortalSession cookie jar so it stops re-authenticating from scratch.
+POPULI_AUTO_RESYNC = os.environ.get("POPULI_AUTO_RESYNC", "0") == "1"
+
 
 async def _process_student(email: str):
     """Full pipeline for one student: sync → mine → brief (event-driven)."""
@@ -91,7 +100,11 @@ async def _process_student_populi(email: str):
     pipeline the login sync runs, on a clock, so a professor publishing a new
     lesson mid-week reaches every student without waiting for their next login.
     General by construction: any student whose graph holds Populi courses and
-    whose credentials resolve; fail-closed otherwise (next login heals)."""
+    whose credentials resolve; fail-closed otherwise (next login heals).
+
+    Disarmed by default: returns immediately unless POPULI_AUTO_RESYNC=1."""
+    if not POPULI_AUTO_RESYNC:
+        return
     from app.populi.gap import course_gaps, heal_gaps
     from app.populi.ingest import _resolve_credentials, ingest_all
     students = get_students_collection()
@@ -168,10 +181,13 @@ async def sync_loop():
             # Populi drift heal — over ALL students (portal-credential students
             # have no refresh_token, so the OAuth list above misses them).
             # Sequential: one CDP browser, and embed swaps the single GPU.
-            all_emails = [doc['email'] async for doc in
-                          students.find({}, {'email': 1})]
-            for email in all_emails:
-                await _process_student_populi(email)
+            # Disarmed by default; each pass is a fresh Populi sign-in that the
+            # account holder gets emailed about. See POPULI_AUTO_RESYNC above.
+            if POPULI_AUTO_RESYNC:
+                all_emails = [doc['email'] async for doc in
+                              students.find({}, {'email': 1})]
+                for email in all_emails:
+                    await _process_student_populi(email)
 
         except Exception:
             logger.exception("Sync cycle failed")
